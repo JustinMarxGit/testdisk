@@ -50,6 +50,7 @@
 #include "intrfn.h"
 #include "log.h"
 #include "dimage.h"
+#include "ui_hooks.h"
 
 
 #define READ_SIZE 256*512
@@ -130,10 +131,8 @@ int disk_image(disk_t *disk, const partition_t *partition, const char *image_dd)
   if(fstat(disk_dst, &stat_buf)==0)
   {
     int res=1;
-#ifdef HAVE_NCURSES
     if(stat_buf.st_size > 0)
-      res=ask_confirmation("Append to existing file ? (Y/N)");
-#endif
+      res=ui_ask("dimage.append", 1, "Append to existing file ? (Y/N)");
     if(res>0)
     {
       dst_offset=stat_buf.st_size;
@@ -239,6 +238,10 @@ int disk_image(disk_t *disk, const partition_t *partition, const char *image_dd)
       wprintw(window,">");
       wrefresh(window);
       ind_stop=check_enter_key_or_s(window);
+#else
+      ui_progress("dimage.copy", src_offset-partition->part_offset, partition->part_size);
+      if(ui_stop_requested("dimage.copy"))
+	ind_stop=1;
 #endif
     }
   }

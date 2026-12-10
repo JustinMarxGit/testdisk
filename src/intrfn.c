@@ -1292,8 +1292,10 @@ const char *td_curses_version(void)
 }
 
 #else
+#include "types.h"
 #include "log.h"
 #include "intrfn.h"
+#include "ui_hooks.h"
 const char *td_curses_version(void)
 {
   return "None";
@@ -1302,6 +1304,7 @@ const char *td_curses_version(void)
 void display_message(const char*msg)
 {
   log_info("%s",msg);
+  ui_message("display_message", msg);
 }
 #endif
 
