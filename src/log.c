@@ -54,6 +54,7 @@
 static FILE *log_handle=NULL;
 static int f_status=0;
 static void (*json_log_callback)(const unsigned int level, const char *format, va_list ap) = NULL;
+static void (*log_callback)(const unsigned int level, const char *format, va_list ap) = NULL;
 static int json_verbose = 0;
 
 /* static unsigned int log_levels=LOG_LEVEL_DEBUG|LOG_LEVEL_TRACE|LOG_LEVEL_QUIET|LOG_LEVEL_INFO|LOG_LEVEL_VERBOSE|LOG_LEVEL_PROGRESS|LOG_LEVEL_WARNING|LOG_LEVEL_ERROR|LOG_LEVEL_PERROR|LOG_LEVEL_CRITICAL; */
@@ -71,6 +72,11 @@ void log_set_json_handler(void (*handler)(const unsigned int level, const char *
 {
   json_log_callback = handler;
   json_verbose = verbose;
+}
+
+void log_set_handler(void (*handler)(const unsigned int level, const char *format, va_list ap))
+{
+  log_callback = handler;
 }
 
 /*@
@@ -219,21 +225,29 @@ int log_redirect(const unsigned int level, const char *format, ...)
 {
   if((log_levels & level)==0)
     return 0;
-  if(log_handle==NULL)
+  if(log_handle==NULL && log_callback==NULL)
     return 0;
   {
-    int res;
+    int res=0;
     va_list ap, ap_copy;
     va_start(ap, format);
 
-    if(json_log_callback != NULL)
+    if(log_callback != NULL)
     {
       va_copy(ap_copy, ap);
-      json_log_callback(level, format, ap_copy);
+      log_callback(level, format, ap_copy);
       va_end(ap_copy);
     }
-
-    res=log_handler(format, ap);
+    if(log_handle!=NULL)
+    {
+      if(json_log_callback != NULL)
+      {
+	va_copy(ap_copy, ap);
+	json_log_callback(level, format, ap_copy);
+	va_end(ap_copy);
+      }
+      res=log_handler(format, ap);
+    }
     va_end(ap);
     return res;
   }
@@ -248,21 +262,29 @@ int log_redirect_nojson(const unsigned int level, const char *format, ...)
 {
   if((log_levels & level)==0)
     return 0;
-  if(log_handle==NULL)
+  if(log_handle==NULL && log_callback==NULL)
     return 0;
   {
-    int res;
+    int res=0;
     va_list ap, ap_copy;
     va_start(ap, format);
 
-    if(json_log_callback != NULL && json_verbose)
+    if(log_callback != NULL)
     {
       va_copy(ap_copy, ap);
-      json_log_callback(level, format, ap_copy);
+      log_callback(level, format, ap_copy);
       va_end(ap_copy);
     }
-
-    res=log_handler(format, ap);
+    if(log_handle!=NULL)
+    {
+      if(json_log_callback != NULL && json_verbose)
+      {
+	va_copy(ap_copy, ap);
+	json_log_callback(level, format, ap_copy);
+	va_end(ap_copy);
+      }
+      res=log_handler(format, ap);
+    }
     va_end(ap);
     return res;
   }

@@ -28,6 +28,9 @@ extern "C" {
 unsigned int log_set_levels(const unsigned int levels);
 
 void log_set_json_handler(void (*handler)(const unsigned int level, const char *format, va_list ap), int verbose);
+/* Every log line also goes to handler, even when no log file is open: for a
+   front end that keeps its own log. NULL turns it off. */
+void log_set_handler(void (*handler)(const unsigned int level, const char *format, va_list ap));
 
 /*@
   @ requires valid_read_string(default_filename);
