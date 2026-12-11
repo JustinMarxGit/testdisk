@@ -498,7 +498,7 @@ int photorec(struct ph_param *params, const struct ph_options *options, alloc_da
   xml_shutdown();
   xml_close();
 #endif
-  return 0;
+  return ind_stop;
 }
 
 #ifdef HAVE_NCURSES

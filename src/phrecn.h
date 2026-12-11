@@ -34,6 +34,9 @@ extern "C" {
   @ requires params->cmd_run == \null || valid_read_string(params->cmd_run);
   @ requires valid_read_string(params->recup_dir);
   @*/
+/* Runs every pass of a recovery. Returns how the last pass ended, a pstatus_t:
+   PSTATUS_OK when the recovery completed, PSTATUS_STOP when it was stopped,
+   PSTATUS_ENOSPC or PSTATUS_EACCES when files couldn't be written. */
 int photorec(struct ph_param *params, const struct ph_options *options, alloc_data_t *list_search_space);
 #ifdef HAVE_NCURSES
 void interface_file_select_ncurses(file_enable_t *files_enable);
