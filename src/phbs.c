@@ -52,6 +52,7 @@
 #include "phnc.h"
 #include "phbs.h"
 #include "file_found.h"
+#include "ui_hooks.h"
 
 #define READ_SIZE 1024*512
 
@@ -201,21 +202,22 @@ pstatus_t photorec_find_blocksize(struct ph_param *params, const struct ph_optio
 	    (unsigned long)((offset - params->partition->part_offset) / params->disk->sector_size));
 #endif
       }
-#ifdef HAVE_NCURSES
       {
         time_t current_time;
         current_time=time(NULL);
         if(current_time>previous_time)
         {
           previous_time=current_time;
+#ifdef HAVE_NCURSES
           if(photorec_progressbar(stdscr, 0, params, offset, current_time))
 	  {
 	    log_info("PhotoRec has been stopped\n");
 	    current_search_space=list_search_space;
 	  }
+#endif
+	  ui_progress("photorec.blocksize", offset - params->partition->part_offset, params->partition->part_size);
 	}
       }
-#endif
       if(need_to_stop!=0)
       {
 	log_info("PhotoRec has been stopped\n");

@@ -53,6 +53,7 @@
 #include "pnext.h"
 #include "setdate.h"
 #include "fat_common.h"
+#include "ui_hooks.h"
 #include <assert.h>
 
 #ifndef DISABLED_FOR_FRAMAC
@@ -348,13 +349,14 @@ static pstatus_t fat_unformat_aux(struct ph_param *params, const struct ph_optio
 	    (unsigned long)((offset-partition->part_offset)/disk->sector_size));
 #endif
       }
-#ifdef HAVE_NCURSES
       {
         time_t current_time;
         current_time=time(NULL);
         if(current_time>previous_time)
         {
           previous_time=current_time;
+	  ui_progress("photorec.unformat", offset - partition->part_offset, partition->part_size);
+#ifdef HAVE_NCURSES
 	  wmove(stdscr,9,0);
 	  wclrtoeol(stdscr);
 	  wprintw(stdscr,"Reading sector %10llu/%llu, %u files found\n",
@@ -386,9 +388,9 @@ static pstatus_t fat_unformat_aux(struct ph_param *params, const struct ph_optio
 	    offset = offset_end;
 	    ind_stop=PSTATUS_STOP;
 	  }
+#endif
 	}
       }
-#endif
       if(need_to_stop!=0)
       {
 	log_info("PhotoRec has been stopped\n");

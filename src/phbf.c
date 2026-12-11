@@ -71,6 +71,7 @@
 #include "pnext.h"
 #include "phbf.h"
 #include "phnc.h"
+#include "ui_hooks.h"
 
 //#define DEBUG_BF
 //#define DEBUG_BF2
@@ -646,6 +647,7 @@ static bf_status_t photorec_bf_frag(struct ph_param *params, file_recovery_t *fi
 	  ind_stop=photorec_progressbar(stdscr, testbf, params,
 	      file_recovery->location.start, current_time);
 #endif
+	  ui_progress("photorec.bruteforce", file_recovery->location.start - params->partition->part_offset, params->partition->part_size);
 	  if(need_to_stop!=0)
 	    ind_stop=PSTATUS_STOP;
 	  if(ind_stop!=PSTATUS_OK)
