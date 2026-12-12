@@ -117,6 +117,13 @@ void file_recovery_aborted(file_recovery_t *file_recovery, struct ph_param *para
 // ensures  valid_file_recovery(file_recovery);
 pfstatus_t file_finish2(file_recovery_t *file_recovery, struct ph_param *params, const int paranoid, alloc_data_t *list_search_space);
 
+/* For a front end: handler is called each time PhotoRec keeps a file, from
+ * file_finish2() and file_finish_bf(), once the file's name, size and blocks
+ * (file_recovery->location) are final and before they are freed. NULL, the
+ * default, calls nothing. */
+typedef void (*photorec_file_saved_t)(const file_recovery_t *file_recovery, const struct ph_param *params);
+void photorec_set_file_saved_handler(photorec_file_saved_t handler);
+
 /*@
   @ requires \valid_read(file_stats);
   @*/

@@ -71,6 +71,12 @@
 /* #define DEBUG_UPDATE_SEARCH_SPACE */
 /* #define DEBUG_FREE */
 uint64_t gpfh_nbr=0;
+static photorec_file_saved_t file_saved_handler=NULL;
+
+void photorec_set_file_saved_handler(photorec_file_saved_t handler)
+{
+  file_saved_handler=handler;
+}
 
 static void update_search_space_aux(alloc_data_t *list_search_space, uint64_t start, uint64_t end, alloc_data_t **new_current_search_space, uint64_t *offset);
 
@@ -754,6 +760,10 @@ int file_finish_bf(file_recovery_t *file_recovery, struct ph_param *params,
   }
   file_block_truncate(file_recovery, list_search_space, params->blocksize);
   file_block_log(file_recovery, params->disk->sector_size);
+#ifndef DISABLED_FOR_FRAMAC
+  if(file_saved_handler!=NULL)
+    file_saved_handler(file_recovery, params);
+#endif
 #ifdef ENABLE_DFXML
   xml_log_file_recovered(file_recovery);
 #endif
@@ -793,6 +803,10 @@ pfstatus_t file_finish2(file_recovery_t *file_recovery, struct ph_param *params,
   }
   file_truncated=file_block_truncate(file_recovery, list_search_space, params->blocksize);
   file_block_log(file_recovery, params->disk->sector_size);
+#ifndef DISABLED_FOR_FRAMAC
+  if(file_saved_handler!=NULL)
+    file_saved_handler(file_recovery, params);
+#endif
 #ifdef ENABLE_DFXML
   xml_log_file_recovered(file_recovery);
 #endif
