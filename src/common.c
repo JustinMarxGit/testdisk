@@ -414,6 +414,24 @@ void set_secwest(void)
     secwest = 0;
 #elif defined (DJGPP) || defined(__ANDROID__)
   secwest = 0;
+#elif defined(__MINGW32__)
+  /* Windows' timezone variable can still hold its default here (28800, eight hours
+   * west) rather than this computer's zone, so FAT and exFAT times came out hours
+   * off. Work the offset out from the time now instead, daylight saving included:
+   * UTC's clock time, read as local time, is secwest seconds from now. gmtime() and
+   * localtime() share one buffer, so tm_isdst is read first. */
+  {
+    const int isdst = (tmptr != NULL && tmptr->tm_isdst > 0 ? 1 : 0);
+    const struct tm *utcptr = gmtime(&t);
+    if(utcptr != NULL)
+    {
+      struct tm utc = *utcptr;
+      utc.tm_isdst = isdst;
+      secwest = (long)difftime(mktime(&utc), t);
+    }
+    else
+      secwest = 0;
+  }
 #else
 #if defined (__CYGWIN__)
   secwest = _timezone;
