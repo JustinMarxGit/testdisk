@@ -65,6 +65,26 @@ extern file_check_list_t file_check_list;
 #define READ_SIZE 1024*512
 #define OPT_CHECK 1
 #define OPT_TIME  2
+#define OPT_JSON  4
+
+#if !defined(DISABLED_FOR_FRAMAC)
+/* --json: a JSON string, for a file name. */
+static void print_json_string(const char *s)
+{
+  putchar('"');
+  for(; *s!='\0'; s++)
+  {
+    const unsigned char c=(unsigned char)*s;
+    if(c=='"' || c=='\\')
+      printf("\\%c", c);
+    else if(c<0x20)
+      printf("\\u%04x", c);
+    else
+      putchar(c);
+  }
+  putchar('"');
+}
+#endif
 
 /*@
   @ requires file_recovery->data_check != &data_check_wrapper;
@@ -282,15 +302,42 @@ static int file_identify(const char *filename, const unsigned int options)
     file=fopen(filename, "rb");
     if(file==NULL)
     {
+#if !defined(DISABLED_FOR_FRAMAC)
+      if((options&OPT_JSON)!=0)
+      {
+	printf("{\"file\":");
+	print_json_string(filename);
+	printf(",\"unreadable\":true}\n");
+	fflush(stdout);
+      }
+#endif
       free(buffer_start);
       return -1;
     }
+#if !defined(DISABLED_FOR_FRAMAC)
+    if(fread(buffer, 1, READ_SIZE, file) <= 0)
+    {
+      /* An empty file (or one that can't be read): fidentify says nothing. */
+      if((options&OPT_JSON)!=0)
+      {
+	printf("{\"file\":");
+	print_json_string(filename);
+	printf(",\"extension\":null,\"empty\":true}\n");
+	fflush(stdout);
+      }
+    }
+    else
+#else
     if(fread(buffer, 1, READ_SIZE, file) >0)
+#endif
     {
       const struct td_list_head *tmpl;
       file_recovery_t file_recovery_new;
       file_recovery_t file_recovery;
       off_t file_size=0;
+#if !defined(DISABLED_FOR_FRAMAC)
+      const file_stat_t *detected=NULL;
+#endif
 #if defined(__FRAMAC__)
       Frama_C_make_unknown((char *)buffer, READ_SIZE);
 #endif
@@ -352,6 +399,10 @@ static int file_identify(const char *filename, const unsigned int options)
 	  break;
       }
       /*@ assert file_recovery_new.file_stat == \null || valid_file_stat(file_recovery_new.file_stat); */
+#if !defined(DISABLED_FOR_FRAMAC)
+      /* The type its start says, for --json: --check forgets it when the file is broken. */
+      detected=file_recovery_new.file_stat;
+#endif
       if(file_recovery_new.file_stat!=NULL &&
 	  file_recovery_new.file_stat->file_hint!=NULL &&
 	  (file_recovery_new.file_check!=NULL || file_recovery_new.data_check!=NULL) &&
@@ -402,6 +453,36 @@ static int file_identify(const char *filename, const unsigned int options)
 	if(file_recovery_new.file_size==0)
 	  file_recovery_new.file_stat=NULL;
       }
+#if !defined(DISABLED_FOR_FRAMAC)
+      if((options&OPT_JSON)!=0)
+      {
+	/* One line per file: {"file", "extension", "description", and with --check
+	   "size" (where the format says the file ends; 0 when it's broken, which the
+	   text output calls unknown) and "file_size", with --time "time" (seconds
+	   since 1970)}; "extension" is null for a file of no known type. */
+	printf("{\"file\":");
+	print_json_string(filename);
+	if(detected!=NULL && detected->file_hint!=NULL)
+	{
+	  printf(",\"extension\":");
+	  print_json_string(file_recovery_new.extension!=NULL && file_recovery_new.extension[0]!='\0' ?
+	      file_recovery_new.extension : (detected->file_hint->extension!=NULL ?
+		detected->file_hint->extension : ""));
+	  printf(",\"description\":");
+	  print_json_string(detected->file_hint->description!=NULL ? detected->file_hint->description : "");
+	  if((options&OPT_CHECK)!=0 && (file_recovery_new.file_check!=NULL || file_recovery_new.data_check!=NULL))
+	    printf(",\"size\":%llu,\"file_size\":%llu",
+		(long long unsigned)file_recovery_new.file_size, (long long unsigned)file_size);
+	  if((options&OPT_TIME)!=0 && file_recovery_new.time!=0 && file_recovery_new.time!=(time_t)-1)
+	    printf(",\"time\":%lld", (long long)file_recovery_new.time);
+	}
+	else
+	  printf(",\"extension\":null");
+	printf("}\n");
+	fflush(stdout);
+      }
+      else
+#endif
       if(file_recovery_new.file_stat!=NULL && file_recovery_new.file_stat->file_hint!=NULL)
       {
 	printf("%s: %s", filename,
@@ -489,8 +570,10 @@ static void file_identify_dir(const char *current_dir, const unsigned int option
 
 static void display_help(void)
 {
-  printf("\nUsage: fidentify [--check] [+file_format] [directory|file]\n"\
+  printf("\nUsage: fidentify [--check] [--time] [--json] [+file_format] [directory|file]\n"\
       "       fidentify --version\n" \
+      "\n" \
+      "--json prints one JSON object per file, for programs.\n" \
       "\n" \
       "fidentify determines the file type, the 'extension', by using the same database as PhotoRec.\n"
       "By default, all known file formats are searched unless one is specifically enabled.");
@@ -542,6 +625,10 @@ int main(int argc, char **argv)
     {
       options|=OPT_TIME;
     }
+    else if( strcmp(argv[i], "/json")==0 || strcmp(argv[i], "-json")==0 || strcmp(argv[i], "--json")==0)
+    {
+      options|=OPT_JSON;
+    }
     else if(strcmp(argv[i],"/help")==0 || strcmp(argv[i],"-help")==0 || strcmp(argv[i],"--help")==0 ||
       strcmp(argv[i],"/h")==0 || strcmp(argv[i],"-h")==0 ||
       strcmp(argv[i],"/?")==0 || strcmp(argv[i],"-?")==0)
@@ -558,7 +645,9 @@ int main(int argc, char **argv)
   }
 #endif
 #ifndef __AFL_COMPILER
-  log_open("fidentify.log", TD_LOG_CREATE, &log_errno);
+  /* --json is for programs: no fidentify.log in the current folder. */
+  if((options&OPT_JSON)==0)
+    log_open("fidentify.log", TD_LOG_CREATE, &log_errno);
   {
     time_t my_time;
     my_time=time(NULL);
@@ -600,6 +689,7 @@ int main(int argc, char **argv)
   {
     if(strcmp(argv[i], "/check")==0 || strcmp(argv[i], "-check")==0 || strcmp(argv[i], "--check")==0 ||
 	strcmp(argv[i], "/time")==0 || strcmp(argv[i], "-time")==0 || strcmp(argv[i], "--time")==0 ||
+	strcmp(argv[i], "/json")==0 || strcmp(argv[i], "-json")==0 || strcmp(argv[i], "--json")==0 ||
 	argv[i][0]=='+')
     {
     }
