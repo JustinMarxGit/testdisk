@@ -327,7 +327,9 @@ int photorec(struct ph_param *params, const struct ph_options *options, alloc_da
 #ifndef DISABLED_FOR_FRAMAC
 	ind_stop=fat_unformat(params, options, list_search_space);
 #endif
-	params->blocksize=blocksize_is_known;
+	/* fat_unformat sets the block size to 0 when it can't find the cluster size: the
+	   next pass needs one, or it never moves on (params_reset_aux's default). */
+	params->blocksize=(blocksize_is_known>0 ? blocksize_is_known : params->disk->sector_size);
 	break;
       case STATUS_FIND_OFFSET:
 #ifndef DISABLED_FOR_FRAMAC
