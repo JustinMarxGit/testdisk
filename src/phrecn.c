@@ -52,6 +52,7 @@
 #ifdef HAVE_NCURSES
 #include "intrfn.h"
 #endif
+#include "ui_hooks.h"
 #include <errno.h>
 #ifdef HAVE_WINDEF_H
 #include <windef.h>
@@ -187,7 +188,7 @@ static int interface_cannot_create_file(void)
 }
 #endif
 
-#ifdef HAVE_NCURSES
+#ifndef DISABLED_FOR_FRAMAC
 /*@
   @ requires valid_read_string(filename);
   @ requires \valid_read(list_search_space);
@@ -275,9 +276,9 @@ int photorec(struct ph_param *params, const struct ph_options *options, alloc_da
   }
   else
   {
-#ifdef HAVE_NCURSES
+#ifndef DISABLED_FOR_FRAMAC
     if(options->expert>0 &&
-	ask_confirmation("Try to unformat a FAT filesystem (Y/N)")!=0)
+	ui_ask("photorec.unformat", 0, "Try to unformat a FAT filesystem (Y/N)")!=0)
       params->status=STATUS_UNFORMAT;
 #endif
   }
@@ -446,7 +447,7 @@ int photorec(struct ph_param *params, const struct ph_options *options, alloc_da
     log_flush();
 #endif
   }
-#ifdef HAVE_NCURSES
+#ifndef DISABLED_FOR_FRAMAC
   if(options->expert>0 && !td_list_empty(&list_search_space->list))
   {
     char msg[256];
@@ -461,7 +462,7 @@ int photorec(struct ph_param *params, const struct ph_options *options, alloc_da
     snprintf(msg, sizeof(msg),
 	"Create an image_remaining.dd (%u MB) file with the unknown data (Answer N if not sure) (Y/N)",
 	(unsigned int)(data_size/1000/1000));
-    if(ask_confirmation("%s", msg)!=0)
+    if(ui_ask("photorec.leftover", 0, "%s", msg)!=0)
     {
       char *filename;
       char *res;
