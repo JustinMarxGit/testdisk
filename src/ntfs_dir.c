@@ -209,7 +209,15 @@ static int ntfs_td_list_entry(  struct ntfs_dir_struct *ls, ntfschar *name,
 
   ni = ntfs_inode_open(ls->vol, mref);
   if (!ni)
+  {
+    /* A name whose record can't be opened (not in use any more, or damaged): skip it,
+     * so the rest of the folder is still listed. Returning -1 here would end
+     * ntfs_readdir() at this name. */
+    log_warning("ntfs_td_list_entry: %s (inode %llu) can't be opened, skipped\n",
+	filename, (unsigned long long)MREF(mref));
+    result = 0;
     goto freefn;
+  }
   new_file=(file_info_t*)MALLOC(sizeof(*new_file));
   new_file->status=0;
   new_file->st_ino=MREF(mref);
