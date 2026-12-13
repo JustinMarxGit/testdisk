@@ -114,6 +114,7 @@
 #include "ntfs_utl.h"
 #include "askloc.h"
 #include "setdate.h"
+#include "ui_hooks.h"
 
 struct options {
 	char		*dest;		/* Save file to this directory */
@@ -892,7 +893,7 @@ static int undelete_file(ntfs_volume *vol, uint64_t inode)
   }
 
   td_list_for_each(item, &file->data) {
-    char pathname[256];
+    char pathname[4096];
     char defname[64];
     char *name;
     struct data *d = td_list_entry(item, struct data, list);
@@ -1156,6 +1157,12 @@ static void scan_disk(ntfs_volume *vol, file_info_t *dir_list)
 	unsigned int percent;
 	if (((i+j)*8+k) >= nr_mft_records)
 	  goto done;
+	if ((((i+j)*8+k) & 0xfff) == 0)
+	{
+	  ui_progress("ntfs_udl.scan", (i+j)*8+k, nr_mft_records);
+	  if (ui_stop_requested("ntfs_udl.scan"))
+	    goto done;
+	}
 	if (b & 1)
 	  continue;
 	file = read_record(vol, (i+j)*8+k);
@@ -1710,7 +1717,38 @@ int ntfs_undelete_part(disk_t *disk_car, const partition_t *partition, const int
 #endif
   return res;
 }
+
+int ntfs_udl_scan(dir_data_t *dir_data, file_info_t *dir_list)
+{
+  const struct ntfs_dir_struct *ls=(const struct ntfs_dir_struct *)dir_data->private_dir_data;
+  if(ls==NULL || ls->vol==NULL)
+    return -1;
+  scan_disk(ls->vol, dir_list);
+  return 0;
+}
+
+int ntfs_udl_undelete(dir_data_t *dir_data, const uint64_t inode, const char *dest)
+{
+  const struct ntfs_dir_struct *ls=(const struct ntfs_dir_struct *)dir_data->private_dir_data;
+  int res;
+  if(ls==NULL || ls->vol==NULL)
+    return -1;
+  opts.dest=(char *)dest;
+  res=undelete_file(ls->vol, inode);
+  opts.dest=NULL;
+  return res < 0 ? -1 : 0;
+}
 #else
+int ntfs_udl_scan(dir_data_t *dir_data, file_info_t *dir_list)
+{
+  return -2;
+}
+
+int ntfs_udl_undelete(dir_data_t *dir_data, const uint64_t inode, const char *dest)
+{
+  return -2;
+}
+
 int ntfs_undelete_part(disk_t *disk_car, const partition_t *partition, const int verbose, char **current_cmd)
 {
 #ifdef HAVE_NCURSES

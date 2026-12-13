@@ -21,6 +21,7 @@
  */
 #ifndef _NTFS_UDL_H
 #define _NTFS_UDL_H
+#include "dir_common.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -32,6 +33,18 @@ extern "C" {
   @ requires \separated(disk_car, partition);
   @*/
 int ntfs_undelete_part(disk_t *disk_car, const partition_t *partition, const int verbose, char **current_cmd);
+
+/* For front ends without the text interface: NTFS undelete on a dir_data_t that
+ * dir_partition_ntfs_init() opened.
+ * ntfs_udl_scan() adds to dir_list each deleted file with data left to recover, one
+ * entry per data stream, as ntfs_undelete_part() lists them; it reports progress and
+ * can be stopped through ui_hooks (site "ntfs_udl.scan"). 0, or -1 when dir_data isn't
+ * an NTFS volume, -2 when built without ntfs-3g/ntfsprogs.
+ * ntfs_udl_undelete() writes every data stream of MFT record inode into dest, as
+ * dest/parent/name (and name:stream), the way "allundelete" does; an existing file
+ * is overwritten. 0, -1 on failure, -2 when built without ntfs-3g/ntfsprogs. */
+int ntfs_udl_scan(dir_data_t *dir_data, file_info_t *dir_list);
+int ntfs_udl_undelete(dir_data_t *dir_data, const uint64_t inode, const char *dest);
 
 #ifdef __cplusplus
 } /* closing brace for extern "C" */
