@@ -216,7 +216,8 @@ list_part_t *interface_load(disk_t *disk_car,list_part_t *list_part, const int v
     for(partition=backup->list_part;partition!=NULL;partition=partition->next)
     {
       /* Check partition and load partition name */
-      disk_car->arch->check_part(disk_car,verbose,partition->part,0);
+      if(disk_car->arch->check_part!=NULL)
+        disk_car->arch->check_part(disk_car,verbose,partition->part,0);
     }
     list_part=merge_partition_list(list_part, backup->list_part);
   } 
