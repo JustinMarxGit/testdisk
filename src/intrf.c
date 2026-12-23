@@ -142,6 +142,17 @@ char get_partition_status(const partition_t *partition)
   }
 }
 
+#ifndef DISABLED_FOR_FRAMAC
+/* snprintf() returns the length it would have written: without this, a long name would
+   carry pos past the end of the buffer, and the next size would wrap round. */
+static unsigned int aff_pos(const unsigned int pos, const unsigned int size, const int written)
+{
+  if(written < 0)
+    return pos;
+  return (pos + (unsigned int)written < size ? pos + (unsigned int)written : size - 1);
+}
+#endif
+
 const char *aff_part_aux(const unsigned int newline, const disk_t *disk_car, const partition_t *partition)
 {
   char status=' ';
@@ -164,9 +175,9 @@ const char *aff_part_aux(const unsigned int newline, const disk_t *disk_car, con
   if((newline&AFF_PART_ORDER)==AFF_PART_ORDER)
   {
     if(partition->status!=STATUS_EXT_IN_EXT && partition->order!=NO_ORDER)
-      pos+=snprintf(&msg[pos],sizeof(msg)-pos-1,"%2u ", partition->order);
+      pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1,"%2u ", partition->order));
     else
-      pos+=snprintf(&msg[pos],sizeof(msg)-pos-1,"   ");
+      pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1,"   "));
   }
   if((newline&AFF_PART_STATUS)==AFF_PART_STATUS)
   {
@@ -176,33 +187,33 @@ const char *aff_part_aux(const unsigned int newline, const disk_t *disk_car, con
 	partition->order==NO_ORDER && partition->status==STATUS_DELETED)
       status=' ';
   }
-  pos+=snprintf(&msg[pos],sizeof(msg)-pos-1,"%c", status);
+  pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1,"%c", status));
   if(arch->get_partition_typename(partition)!=NULL)
-    pos+=snprintf(&msg[pos],sizeof(msg)-pos-1, " %-20s ",
-        arch->get_partition_typename(partition));
+    pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1, " %-20s ",
+        arch->get_partition_typename(partition)));
   else if(arch->get_part_type)
-    pos+=snprintf(&msg[pos],sizeof(msg)-pos-1, " Sys=%02X               ", arch->get_part_type(partition));
+    pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1, " Sys=%02X               ", arch->get_part_type(partition)));
   else
-    pos+=snprintf(&msg[pos],sizeof(msg)-pos-1, " Unknown              ");
+    pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1, " Unknown              "));
   if(disk_car->unit==UNIT_SECTOR)
   {
-    pos+=snprintf(&msg[pos],sizeof(msg)-pos-1, " %10llu %10llu ",
+    pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1, " %10llu %10llu ",
         (long long unsigned)(partition->part_offset/disk_car->sector_size),
-        (long long unsigned)((partition->part_offset+partition->part_size-1)/disk_car->sector_size));
+        (long long unsigned)((partition->part_offset+partition->part_size-1)/disk_car->sector_size)));
   }
   else
   {
-    pos+=snprintf(&msg[pos],sizeof(msg)-pos-1,"%5u %3u %2u %5u %3u %2u ",
+    pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1,"%5u %3u %2u %5u %3u %2u ",
         offset2cylinder(disk_car,partition->part_offset),
         offset2head(    disk_car,partition->part_offset),
         offset2sector(  disk_car,partition->part_offset),
         offset2cylinder(disk_car,partition->part_offset+partition->part_size-1),
         offset2head(    disk_car,partition->part_offset+partition->part_size-1),
-        offset2sector(  disk_car,partition->part_offset+partition->part_size-1));
+        offset2sector(  disk_car,partition->part_offset+partition->part_size-1)));
   }
-  pos+=snprintf(&msg[pos],sizeof(msg)-pos-1,"%10llu", (long long unsigned)(partition->part_size/disk_car->sector_size));
+  pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1,"%10llu", (long long unsigned)(partition->part_size/disk_car->sector_size)));
   if(partition->partname[0]!='\0')
-    pos+=snprintf(&msg[pos],sizeof(msg)-pos-1, " [%s]",partition->partname);
+    pos=aff_pos(pos, sizeof(msg), snprintf(&msg[pos],sizeof(msg)-pos-1, " [%s]",partition->partname));
   if(partition->fsname[0]!='\0')
     snprintf(&msg[pos],sizeof(msg)-pos-1, " [%s]",partition->fsname);
 #endif
