@@ -544,6 +544,15 @@ static int check_part_gpt(disk_t *disk, const int verbose,partition_t *partition
     if(ret!=0)
       screen_buffer_add("No FAT, NTFS, ext2, JFS, Reiser, cramfs or XFS marker\n"); 
   }
+  else if(guid_cmp(partition->part_type_gpt, GPT_ENT_TYPE_LINUX_DATA)==0 ||
+      guid_cmp(partition->part_type_gpt, GPT_ENT_TYPE_LINUX_HOME)==0 ||
+      guid_cmp(partition->part_type_gpt, GPT_ENT_TYPE_LINUX_SRV)==0)
+  {
+    /* The types Linux installers give its filesystems today */
+    ret=check_linux(disk, partition, verbose);
+    if(ret!=0)
+      screen_buffer_add("No ext2, JFS, Reiser, cramfs, XFS, LUKS, btrfs, F2FS, GFS2 or ZFS marker\n");
+  }
   else if(guid_cmp(partition->part_type_gpt, GPT_ENT_TYPE_LINUX_RAID)==0)
   {
     ret=check_MD(disk, partition, verbose);
