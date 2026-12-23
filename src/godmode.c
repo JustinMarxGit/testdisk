@@ -28,6 +28,9 @@
 #include <stdlib.h>
 #endif
 #include <assert.h>
+#ifdef HAVE_TIME_H
+#include <time.h>
+#endif
 #include "types.h"
 #include "common.h"
 #include "fnctdsk.h"
@@ -49,6 +52,7 @@
 #include "thfs.h"
 #include "partgpt.h"
 #include "partmacn.h"
+#include "ui_hooks.h"
 
 #define RO 1
 #define RW 0
@@ -133,7 +137,7 @@ static void align_structure_i386(list_part_t *list_part, const disk_t *disk, con
   }
 }
 
-static void align_structure(list_part_t *list_part, const disk_t *disk, const unsigned int align)
+void align_structure(list_part_t *list_part, const disk_t *disk, const unsigned int align)
 {
   if(disk->arch==&arch_i386)
   {
@@ -532,7 +536,7 @@ static void search_NTFS_from_backup(disk_t *disk_car, list_part_t *list_part, co
 
 typedef enum { INDSTOP_CONTINUE=0, INDSTOP_STOP=1, INDSTOP_SKIP=2, INDSTOP_QUIT=3, INDSTOP_PLUS=4 } indstop_t;
 
-static list_part_t *search_part(disk_t *disk_car, const list_part_t *list_part_org, const int verbose, const int dump_ind, const int fast_mode, char **current_cmd)
+list_part_t *search_part(disk_t *disk_car, const list_part_t *list_part_org, const int verbose, const int dump_ind, const int fast_mode, char **current_cmd)
 {
   unsigned char *buffer_disk;
   unsigned char *buffer_disk0;
@@ -545,6 +549,8 @@ static list_part_t *search_part(disk_t *disk_car, const list_part_t *list_part_o
   unsigned int try_offset_raid_nbr=0;
 #ifdef HAVE_NCURSES
   unsigned int old_cylinder=0;
+#else
+  time_t progress_time=0;
 #endif
   const unsigned int location_boundary=get_location_boundary(disk_car);
   indstop_t ind_stop=INDSTOP_CONTINUE;
@@ -632,6 +638,32 @@ static list_part_t *search_part(disk_t *disk_car, const list_part_t *list_part_o
 	case 3:
 	  ind_stop=INDSTOP_PLUS;
 	  break;
+      }
+    }
+#else
+    /* A front end's Stop, "skip to the next likely spot" and "jump ahead" (ui_hooks.h):
+       Stop is already confirmed. */
+    if(ind_stop==INDSTOP_CONTINUE)
+    {
+      const time_t now=time(NULL);
+      switch(ui_stop_requested("godmode.search"))
+      {
+	case 0:
+	  break;
+	case 2:
+	  ind_stop=INDSTOP_SKIP;
+	  break;
+	case 3:
+	  ind_stop=INDSTOP_PLUS;
+	  break;
+	default:
+	  ind_stop=INDSTOP_STOP;
+	  break;
+      }
+      if(now!=progress_time)
+      {
+	progress_time=now;
+	ui_progress("godmode.search", search_location, search_location_max);
       }
     }
 #endif
@@ -857,6 +889,8 @@ static list_part_t *search_part(disk_t *disk_car, const list_part_t *list_part_o
           aff_part_buffer(AFF_PART_BASE, disk_car,partition);
 #ifdef HAVE_NCURSES
 	  screen_buffer_to_interface();
+#else
+	  ui_message("godmode.found", aff_part_aux(AFF_PART_BASE, disk_car, partition));
 #endif
           if(disk_car->arch->is_part_known(partition)!=0 &&
               partition->part_size>1 &&
@@ -980,7 +1014,10 @@ static list_part_t *search_part(disk_t *disk_car, const list_part_t *list_part_o
     log_info("Search for partition aborted\n");
   if(list_part_bad!=NULL)
   {
+    const list_part_t *element;
     interface_part_bad_log(disk_car,list_part_bad);
+    for(element=list_part_bad; element!=NULL; element=element->next)
+      ui_message("godmode.beyond_end", aff_part_aux(AFF_PART_BASE, disk_car, element->part));
 #ifdef HAVE_NCURSES
     if(*current_cmd==NULL)
       interface_part_bad_ncurses(disk_car,list_part_bad);
@@ -1359,14 +1396,10 @@ static void warning_geometry(const list_part_t *list_part, disk_t *disk, const i
   @ requires \valid(menu);
   @ requires \valid(fast_mode);
   @*/
-static int ask_write_partition_table(const list_part_t *list_part_org, disk_t *disk_car, const int verbose, const int dump_ind, const int ask_part_order, const unsigned int expert, char **current_cmd, unsigned int *menu, int *fast_mode)
+list_part_t *partitions_to_write(disk_t *disk_car, const list_part_t *list_part_org, const int max_ext, const int verbose, int *can_ask_minmax_ext)
 {
-  int res_interface_write;
-  int do_again=0;
-  int max_ext=0;
-  int can_ask_minmax_ext=0;
-  int no_confirm=0;
   list_part_t *list_part;
+  *can_ask_minmax_ext=0;
   list_part=reduce_structure(list_part_org);
   /* sort list_part */
   list_part=sort_partition_list(list_part);
@@ -1376,7 +1409,7 @@ static int ask_write_partition_table(const list_part_t *list_part_org, disk_t *d
     list_part_t *parts;
     uint64_t partext_offset=0;
     uint64_t partext_size=0;
-    list_part=add_ext_part_i386(disk_car, list_part, !max_ext, verbose);
+    list_part=add_ext_part_i386(disk_car, list_part, 1, verbose);
     for(parts=list_part;parts!=NULL;parts=parts->next)
       if(parts->part->status==STATUS_EXT)
       {
@@ -1385,16 +1418,30 @@ static int ask_write_partition_table(const list_part_t *list_part_org, disk_t *d
       }
     if(partext_offset>0)
     {
-      list_part=add_ext_part_i386(disk_car, list_part, max_ext, verbose);
+      /* The smallest extended partition, compared with the largest just made */
+      list_part=add_ext_part_i386(disk_car, list_part, 0, verbose);
       for(parts=list_part;parts!=NULL;parts=parts->next)
 	if(parts->part->status==STATUS_EXT)
 	{
 	  if(partext_offset!=parts->part->part_offset || partext_size!=parts->part->part_size)
-	    can_ask_minmax_ext=1;
+	    *can_ask_minmax_ext=1;
 	}
+      if(max_ext)
+	list_part=add_ext_part_i386(disk_car, list_part, 1, verbose);
     }
   }
-  list_part=disk_car->arch->init_part_order(disk_car,list_part);
+  return disk_car->arch->init_part_order(disk_car,list_part);
+}
+
+static int ask_write_partition_table(const list_part_t *list_part_org, disk_t *disk_car, const int verbose, const int dump_ind, const int ask_part_order, const unsigned int expert, char **current_cmd, unsigned int *menu, int *fast_mode)
+{
+  int res_interface_write;
+  int do_again=0;
+  int max_ext=0;
+  int can_ask_minmax_ext=0;
+  int no_confirm=0;
+  list_part_t *list_part;
+  list_part=partitions_to_write(disk_car, list_part_org, max_ext, verbose, &can_ask_minmax_ext);
   if(ask_part_order!=0)
   {
     /* Demande l'ordre des entrees dans le MBR */
