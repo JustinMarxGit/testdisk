@@ -74,7 +74,14 @@
 #include "hidden.h"
 
 #ifdef HAVE_SIGACTION
+/* With several front ends built into one program (TestDisk, PhotoRec and others
+   sharing one main), the program defines need_to_stop once: build with
+   NEED_TO_STOP_DEFINED_ELSEWHERE. */
+#ifdef NEED_TO_STOP_DEFINED_ELSEWHERE
+extern int need_to_stop;
+#else
 int need_to_stop=0;
+#endif
 static struct sigaction action;
 
 static void sighup_hdlr(int sig)

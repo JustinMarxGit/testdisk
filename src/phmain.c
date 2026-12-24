@@ -91,7 +91,12 @@
 #include "dfxml.h"
 #include "json_log.h"
 
+/* See testdisk.c: one definition when several front ends share a program. */
+#ifdef NEED_TO_STOP_DEFINED_ELSEWHERE
+extern int need_to_stop;
+#else
 int need_to_stop=0;
+#endif
 extern file_enable_t array_file_enable[];
 #ifndef DISABLED_FOR_FRAMAC
 extern uint64_t gpfh_nbr;
