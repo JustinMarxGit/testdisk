@@ -34,6 +34,7 @@
 #include "types.h"
 #include "common.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "dirpart.h"
 #include "ntfs.h"
@@ -176,9 +177,7 @@ static void menu_write_ntfs_boot_sector_cli(disk_t *disk_car, partition_t *parti
     else if(check_command(current_cmd,"write",5)==0)
     {
       if(no_confirm!=0
-#ifdef HAVE_NCURSES
-	|| ask_confirmation("Write new NTFS boot sector, confirm ? (Y/N)")!=0
-#endif
+	|| ui_ask("ntfs_adv.write", 0, "Write new NTFS boot sector, confirm ? (Y/N)")!=0
 	)
 	ntfs_write_boot_sector(disk_car, partition, newboot);
       return ;
@@ -522,6 +521,17 @@ int rebuild_NTFS_BS(disk_t *disk_car, partition_t *partition, const int verbose,
 	  (long long unsigned)(partition->part_size/disk_car->sector_size));
       wrefresh(stdscr);
       if(check_enter_key_or_s(stdscr))
+      {
+	log_info("Search mft stopped: %10llu/%llu\n", (long long unsigned)sector,
+	    (long long unsigned)(partition->part_size/disk_car->sector_size));
+	ind_stop=1;
+      }
+    }
+#else
+    if((sector&0xffff)==0)
+    {
+      ui_progress("ntfs_adv.search_mft", sector, partition->part_size/disk_car->sector_size);
+      if(ui_stop_requested("ntfs_adv.search_mft"))
       {
 	log_info("Search mft stopped: %10llu/%llu\n", (long long unsigned)sector,
 	    (long long unsigned)(partition->part_size/disk_car->sector_size));

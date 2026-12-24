@@ -30,6 +30,7 @@
 #include "types.h"
 #include "common.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "fnctdsk.h"
 #include "log.h"
@@ -118,6 +119,9 @@ list_part_t *search_superblock(disk_t *disk_car, partition_t *partition, const i
       ind_stop|=check_enter_key_or_s(stdscr);
       old_percent=percent;
     }
+#else
+    ui_progress("ext2.search_superblock", hd_offset, partition->part_size);
+    ind_stop|=(ui_stop_requested("ext2.search_superblock")!=0);
 #endif
     if(disk_car->pread(disk_car, buffer, 1024, partition->part_offset + hd_offset) == 1024)
     {

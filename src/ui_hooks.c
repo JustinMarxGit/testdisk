@@ -80,3 +80,9 @@ void ui_partition_found(const char *site, const struct param_disk_struct *disk,
   if(ui_hooks_current!=NULL && ui_hooks_current->partition_found!=NULL)
     ui_hooks_current->partition_found(site, disk, partition);
 }
+
+void ui_menu(const char *site, const char *options)
+{
+  if(ui_hooks_current!=NULL && ui_hooks_current->menu!=NULL)
+    ui_hooks_current->menu(site, options);
+}

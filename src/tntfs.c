@@ -34,6 +34,7 @@
 #include "common.h"
 #include "lang.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "dirpart.h"
 #include "ntfs.h"
@@ -231,6 +232,7 @@ int ntfs_boot_sector(disk_t *disk, partition_t *partition, const int verbose, co
     screen_buffer_reset();
     options=ntfs_boot_sector_scan(disk, partition, buffer_bs, buffer_backup_bs, &menu, verbose, expert);
     screen_buffer_to_log();
+    ui_menu("ntfs.boot", options);
     if(*current_cmd!=NULL)
     {
       no_confirm=is_no_confirm_command(current_cmd);
@@ -252,9 +254,7 @@ int ntfs_boot_sector(disk_t *disk, partition_t *partition, const int verbose, co
         free(buffer_backup_bs);
 	return 0;
       case 'O': /* O : copy original boot sector over backup boot */
-#ifdef HAVE_NCURSES
-	if(no_confirm == 1 || ask_confirmation("Copy original NTFS boot sector over backup boot, confirm ? (Y/N)")!=0)
-#endif
+	if(no_confirm == 1 || ui_ask("ntfs.copy_to_backup", 1, "Copy original NTFS boot sector over backup boot, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy original boot sector over backup boot\n");
 	  if(disk->pwrite(disk, buffer_bs, NTFS_BOOT_SECTOR_SIZE, partition->part_offset + partition->part_size - disk->sector_size) != NTFS_BOOT_SECTOR_SIZE)
@@ -265,9 +265,7 @@ int ntfs_boot_sector(disk_t *disk, partition_t *partition, const int verbose, co
 	}
 	break;
       case 'B': /* B : copy backup boot sector over boot sector */
-#ifdef HAVE_NCURSES
-	if(no_confirm == 1 || ask_confirmation("Copy backup NTFS boot sector over boot sector, confirm ? (Y/N)")!=0)
-#endif
+	if(no_confirm == 1 || ui_ask("ntfs.copy_from_backup", 1, "Copy backup NTFS boot sector over boot sector, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy backup boot sector over boot sector\n");
 	  /* Reset information about backup boot sector */

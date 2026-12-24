@@ -35,6 +35,7 @@
 #include "common.h"
 #include "lang.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "hfs.h"
 #include "hfsp.h"
@@ -197,6 +198,7 @@ int HFS_HFSP_boot_sector(disk_t *disk, partition_t *partition, const int verbose
       rescan=0;
     }
     screen_buffer_to_log();
+    ui_menu("hfs.boot", options);
     if(*current_cmd!=NULL)
     {
       command=HFS_HFSP_boot_sector_command(current_cmd, options);
@@ -218,9 +220,7 @@ int HFS_HFSP_boot_sector(disk_t *disk, partition_t *partition, const int verbose
         free(buffer_backup_bs);
 	return 0;
       case 'O': /* O : copy original superblock over backup boot */
-#ifdef HAVE_NCURSES
-	if(ask_confirmation("Copy original HFS/HFS+ volume header over backup, confirm ? (Y/N)")!=0)
-#endif
+	if(ui_ask("hfs.copy_to_backup", 1, "Copy original HFS/HFS+ volume header over backup, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy original superblock over backup boot\n");
 	  if(disk->pwrite(disk, buffer_bs, HFSP_BOOT_SECTOR_SIZE, partition->part_offset + partition->part_size - 0x400) != HFSP_BOOT_SECTOR_SIZE)
@@ -232,9 +232,7 @@ int HFS_HFSP_boot_sector(disk_t *disk, partition_t *partition, const int verbose
 	}
 	break;
       case 'B': /* B : copy backup superblock over main superblock */
-#ifdef HAVE_NCURSES
-	if(ask_confirmation("Copy backup HFS/HFS+ volume header over main volume header, confirm ? (Y/N)")!=0)
-#endif
+	if(ui_ask("hfs.copy_from_backup", 1, "Copy backup HFS/HFS+ volume header over main volume header, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy backup superblock over main superblock\n");
 	  /* Reset information about backup boot sector */

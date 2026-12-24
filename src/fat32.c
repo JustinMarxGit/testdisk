@@ -35,6 +35,7 @@
 #include "common.h"
 #include "lang.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "dirpart.h"
 #include "fat.h"
@@ -209,6 +210,7 @@ int fat32_boot_sector(disk_t *disk_car, partition_t *partition, const int verbos
       }
     }
     screen_buffer_to_log();
+    ui_menu("fat32.boot", options);
     if(*current_cmd!=NULL)
     {
       command=0;
@@ -258,8 +260,7 @@ int fat32_boot_sector(disk_t *disk_car, partition_t *partition, const int verbos
 	free(buffer_backup_bs);
 	return 0;
       case 'O': /* O : copy original boot sector over backup boot */
-#ifdef HAVE_NCURSES
-	if(ask_confirmation("Copy original FAT32 boot sector over backup boot, confirm ? (Y/N)")!=0)
+	if(ui_ask("fat32.copy_to_backup", 0, "Copy original FAT32 boot sector over backup boot, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy original boot sector over backup boot\n");
 	  if((unsigned)disk_car->pwrite(disk_car, buffer_bs, 3 * disk_car->sector_size, partition->part_offset + 6 * disk_car->sector_size) != 3 * disk_car->sector_size)
@@ -268,13 +269,11 @@ int fat32_boot_sector(disk_t *disk_car, partition_t *partition, const int verbos
 	  }
           disk_car->sync(disk_car);
 	}
-#endif
 	break;
       case 'B': /* B : copy backup boot sector over boot sector */
 	/* Reset information about backup boot sector */
 	partition->sb_offset=0;
-#ifdef HAVE_NCURSES
-	if(ask_confirmation("Copy backup FAT32 boot sector over boot sector, confirm ? (Y/N)")!=0)
+	if(ui_ask("fat32.copy_from_backup", 0, "Copy backup FAT32 boot sector over boot sector, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy backup boot sector over boot sector\n");
 	  if((unsigned)disk_car->pwrite(disk_car, buffer_backup_bs, 3 * disk_car->sector_size, partition->part_offset) != 3 * disk_car->sector_size)
@@ -283,7 +282,6 @@ int fat32_boot_sector(disk_t *disk_car, partition_t *partition, const int verbos
 	  }
           disk_car->sync(disk_car);
 	}
-#endif
 	break;
       case 'C':
 	repair_FAT_table(disk_car, partition, verbose, current_cmd);

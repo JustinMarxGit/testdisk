@@ -45,6 +45,7 @@
 #include "lang.h"
 #include "fnctdsk.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "dir.h"
 #include "dirpart.h"
@@ -340,6 +341,12 @@ static unsigned int fat32_find_root_cluster(disk_t *disk_car,const partition_t *
         wprintw(stdscr,"Search root cluster %10lu/%lu %lu%%",root_cluster,2+no_of_cluster,percent);
         wrefresh(stdscr);
         ind_stop|=check_enter_key_or_s(stdscr);
+      }
+#else
+      if((root_cluster&0xfff)==0)
+      {
+        ui_progress("fat.find_root_cluster", root_cluster, 2+no_of_cluster);
+        ind_stop|=(ui_stop_requested("fat.find_root_cluster")!=0);
       }
 #endif
       if((unsigned)disk_car->pread(disk_car, buffer, cluster_size,
@@ -1025,9 +1032,7 @@ static void menu_write_fat_boot_sector(disk_t *disk_car, partition_t *partition,
     }
   } while(do_write==0 && do_exit==0);
   if(do_write!=0 && (no_confirm!=0
-#ifdef HAVE_NCURSES
-    || ask_confirmation("Write FAT boot sector, confirm ? (Y/N)")!=0
-#endif
+    || ui_ask("fat.rebuild.write", 0, "Write FAT boot sector, confirm ? (Y/N)")!=0
     ))
   {
     int err=0;
@@ -1614,6 +1619,12 @@ static int fat_find_type(disk_t *disk_car, const partition_t *partition, const u
       old_percent=percent;
       wrefresh(stdscr);
       ind_stop|=check_enter_key_or_s(stdscr);
+    }
+#else
+    if((offset&(1024*disk_car->sector_size-1))==0)
+    {
+      ui_progress("fat.find_type", offset, max_offset);
+      ind_stop|=(ui_stop_requested("fat.find_type")!=0);
     }
 #endif
     if((unsigned)disk_car->pread(disk_car, buffer, disk_car->sector_size, partition->part_offset + offset) == disk_car->sector_size)
@@ -2271,8 +2282,7 @@ int FAT_init_rootdir(disk_t *disk_car, partition_t *partition, const int verbose
     free(buffer);
     return 0;
   }
-#ifdef HAVE_NCURSES
-  if(ask_confirmation("Initialize FAT root directory, confirm ? (Y/N)")!=0)
+  if(ui_ask("fat.init_root", 0, "Initialize FAT root directory, confirm ? (Y/N)")!=0)
   {
     int err=0;
     log_info("Initialize FAT root directory\n");
@@ -2292,7 +2302,6 @@ int FAT_init_rootdir(disk_t *disk_car, partition_t *partition, const int verbose
       return 1;
     }
   }
-#endif
   free(buffer);
   return 0;
 }
@@ -2483,13 +2492,11 @@ int repair_FAT_table(disk_t *disk_car, partition_t *partition, const int verbose
                     }
                     if(allow_write[fat_nbr]==FAT_REPAIR_ASK)
                     {
-#ifdef HAVE_NCURSES
-                      if(ask_confirmation("Use FAT%u to repair FAT%u table, confirm ? (Y/N)",good_fat_nbr+1,fat_nbr+1)!=0)
+                      if(ui_ask("fat_repair.copy_fat", 0, "Use FAT%u to repair FAT%u table, confirm ? (Y/N)",good_fat_nbr+1,fat_nbr+1)!=0)
                       {
                         allow_write[fat_nbr]=FAT_REPAIR_YES;
                       }
                       else
-#endif
                       {
                         allow_write[fat_nbr]=FAT_REPAIR_NO;
                         log_info("repair_FAT_table: doesn't correct FAT%u (sector %lu) using FAT%u\n",fat_nbr+1,
@@ -2515,13 +2522,11 @@ int repair_FAT_table(disk_t *disk_car, partition_t *partition, const int verbose
                 {
                   if(allow_write[fat_nbr]==FAT_REPAIR_ASK)
                   {
-#ifdef HAVE_NCURSES
-                    if(ask_confirmation("Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
+                    if(ui_ask("fat_repair.remove_invalid", 0, "Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
                     {
                       allow_write[fat_nbr]=FAT_REPAIR_YES;
                     }
                     else
-#endif
                     {
                       allow_write[fat_nbr]=FAT_REPAIR_NO;
                       log_info("repair_FAT_table: doesn't correct FAT%u (sector %lu)\n",fat_nbr+1,
@@ -2555,15 +2560,13 @@ int repair_FAT_table(disk_t *disk_car, partition_t *partition, const int verbose
                   }
                   if(allow_write[fat_nbr]==FAT_REPAIR_ASK)
                   {
-#ifdef HAVE_NCURSES
-                    if(ask_confirmation("Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
+                    if(ui_ask("fat_repair.remove_invalid_2", 0, "Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
                     {
                       allow_write[fat_nbr]=FAT_REPAIR_YES;
                       log_info("repair_FAT_table: correcting FAT%u (sector %lu)\n",fat_nbr+1,
                           start_fat1+fat_length*fat_nbr+old_offset_s);
                     }
                     else
-#endif
                     {
                       allow_write[fat_nbr]=FAT_REPAIR_NO;
                       log_info("repair_FAT_table: doesn't correct FAT%u (sector %lu)\n",fat_nbr+1,
@@ -2727,15 +2730,13 @@ int repair_FAT_table(disk_t *disk_car, partition_t *partition, const int verbose
                 }
                 if(allow_write[fat_nbr]==FAT_REPAIR_ASK)
                 {
-#ifdef HAVE_NCURSES
-                  if(ask_confirmation("Use FAT%u to repair FAT%u table, confirm ? (Y/N)",good_fat_nbr+1,fat_nbr+1)!=0)
+                  if(ui_ask("fat_repair.end.copy_fat", 0, "Use FAT%u to repair FAT%u table, confirm ? (Y/N)",good_fat_nbr+1,fat_nbr+1)!=0)
                   {
                     allow_write[fat_nbr]=FAT_REPAIR_YES;
                     log_info("repair_FAT_table: correcting FAT%u (sector %lu) using FAT%u\n",fat_nbr+1,
                         start_fat1+fat_length*fat_nbr+old_offset_s, good_fat_nbr+1);
                   }
                   else
-#endif
                   {
                     allow_write[fat_nbr]=FAT_REPAIR_NO;
                     log_info("repair_FAT_table: doesn't correct FAT%u (sector %lu) using FAT%u\n",fat_nbr+1,
@@ -2759,15 +2760,13 @@ int repair_FAT_table(disk_t *disk_car, partition_t *partition, const int verbose
             {
               if(allow_write[fat_nbr]==FAT_REPAIR_ASK)
               {
-#ifdef HAVE_NCURSES
-                if(ask_confirmation("Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
+                if(ui_ask("fat_repair.end.remove_invalid", 0, "Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
                 {
                   allow_write[fat_nbr]=FAT_REPAIR_YES;
                   log_info("repair_FAT_table: correcting FAT%u (sector %lu)\n",fat_nbr+1,
                       start_fat1+fat_length*fat_nbr+old_offset_s);
                 }
                 else
-#endif
                 {
                   allow_write[fat_nbr]=FAT_REPAIR_NO;
                   log_info("repair_FAT_table: doesn't correct FAT%u (sector %lu)\n",fat_nbr+1,
@@ -2799,15 +2798,13 @@ int repair_FAT_table(disk_t *disk_car, partition_t *partition, const int verbose
               }
               if(allow_write[fat_nbr]==FAT_REPAIR_ASK)
               {
-#ifdef HAVE_NCURSES
-                if(ask_confirmation("Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
+                if(ui_ask("fat_repair.end.remove_invalid_2", 0, "Remove invalid cluster from FAT%u table, confirm ? (Y/N)",fat_nbr+1)!=0)
                 {
                   allow_write[fat_nbr]=FAT_REPAIR_YES;
                   log_info("repair_FAT_table: correcting FAT%u (sector %lu)\n",fat_nbr+1,
                       start_fat1+fat_length*fat_nbr+old_offset_s);
                 }
                 else
-#endif
                 {
                   allow_write[fat_nbr]=FAT_REPAIR_NO;
                   log_info("repair_FAT_table: doesn't correct FAT%u (sector %lu)\n",fat_nbr+1,

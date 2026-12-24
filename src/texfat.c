@@ -35,6 +35,7 @@
 #include "common.h"
 #include "lang.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "exfat.h"
 #include "log.h"
@@ -184,6 +185,7 @@ int exFAT_boot_sector(disk_t *disk, partition_t *partition, char **current_cmd)
       rescan=0;
     }
     screen_buffer_to_log();
+    ui_menu("exfat.boot", options);
     if(*current_cmd!=NULL)
     {
       command=exFAT_boot_sector_command(current_cmd, options);
@@ -207,9 +209,7 @@ int exFAT_boot_sector(disk_t *disk, partition_t *partition, char **current_cmd)
         free(buffer_backup_bs);
 	return 0;
       case 'O': /* O : copy original superblock over backup boot */
-#ifdef HAVE_NCURSES
-	if(ask_confirmation("Copy original exFAT boot record over backup, confirm ? (Y/N)")!=0)
-#endif
+	if(ui_ask("exfat.copy_to_backup", 1, "Copy original exFAT boot record over backup, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy original superblock over backup boot\n");
 	  if(disk->pwrite(disk, buffer_bs, size_bs, partition->part_offset + size_bs) != size_bs)
@@ -221,9 +221,7 @@ int exFAT_boot_sector(disk_t *disk, partition_t *partition, char **current_cmd)
 	}
 	break;
       case 'B': /* B : copy backup superblock over main superblock */
-#ifdef HAVE_NCURSES
-	if(ask_confirmation("Copy backup exFAT boot record over main boot record, confirm ? (Y/N)")!=0)
-#endif
+	if(ui_ask("exfat.copy_from_backup", 1, "Copy backup exFAT boot record over main boot record, confirm ? (Y/N)")!=0)
 	{
 	  log_info("copy backup superblock over main superblock\n");
 	  /* Reset information about backup boot record */

@@ -34,6 +34,7 @@
 #include "common.h"
 #include "lang.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "dirpart.h"
 #include "fat.h"
@@ -135,6 +136,7 @@ int fat1x_boot_sector(disk_t *disk_car, partition_t *partition, const int verbos
       screen_buffer_add("any data; even if the partition is not bootable.\n");
     }
     screen_buffer_to_log();
+    ui_menu("fat1x.boot", options);
     if(*current_cmd!=NULL)
     {
       command=0;

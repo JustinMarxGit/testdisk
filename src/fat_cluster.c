@@ -34,6 +34,7 @@
 #include "types.h"
 #include "common.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "intrfn.h"
 #include "log.h"
 #include "fat_cluster.h"
@@ -76,6 +77,12 @@ int find_sectors_per_cluster(disk_t *disk_car, const partition_t *partition, con
       wprintw(stdscr,"Search subdirectory %10lu/%lu %u",(unsigned long)(offset/disk_car->sector_size),(unsigned long)(partition->part_size/disk_car->sector_size),nbr_subdir);
       wrefresh(stdscr);
       ind_stop|=check_enter_key_or_s(stdscr);
+    }
+#else
+    if((offset&(1024*disk_car->sector_size-1))==0)
+    {
+      ui_progress("fat.find_cluster_size", offset, partition->part_size);
+      ind_stop|=(ui_stop_requested("fat.find_cluster_size")!=0);
     }
 #endif
     if((unsigned)disk_car->pread(disk_car, buffer, disk_car->sector_size, partition->part_offset + offset) == disk_car->sector_size)

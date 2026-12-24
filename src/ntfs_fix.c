@@ -37,6 +37,7 @@
 #include "types.h"
 #include "common.h"
 #include "intrf.h"
+#include "ui_hooks.h"
 #include "ntfs.h"
 #include "dir.h"
 #include "ntfs_dir.h"
@@ -215,21 +216,17 @@ int repair_MFT(disk_t *disk_car, partition_t *partition, const int verbose, cons
     if(res1>res2 && res1>DIR_PART_OK)
     {
       /* Use MFT */
-#ifdef HAVE_NCURSES
-      if(ask_confirmation("Fix MFT mirror using MFT ? (Y/N)")!=0)
+      if(ui_ask("ntfs_fix.mirror_from_mft", 0, "Fix MFT mirror using MFT ? (Y/N)")!=0)
 	use_MFT=1;
       else
-#endif
 	log_info("Don't fix MFT mirror.\n");
     }
     else if(res1<res2 && res2>DIR_PART_OK)
     {
       /* Use MFT mirror */
-#ifdef HAVE_NCURSES
-      if(ask_confirmation("Fix MFT using its mirror ? (Y/N) - DANGEROUS NON REVERSIBLE OPERATION\nUse it ONLY IF TestDisk and Windows failed to access this filesystem.")!=0)
+      if(ui_ask("ntfs_fix.mft_from_mirror", 0, "Fix MFT using its mirror ? (Y/N) - DANGEROUS NON REVERSIBLE OPERATION\nUse it ONLY IF TestDisk and Windows failed to access this filesystem.")!=0)
 	use_MFT=2;
       else
-#endif
 	log_info("Don't fix MFT.\n");
     }
     else

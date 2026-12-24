@@ -35,8 +35,9 @@ extern "C" {
  * "dimage.append". Until a front end installs hooks, they behave exactly as
  * the code did before: ui_ask asks through ncurses when TestDisk is built
  * with it and otherwise returns the answer the code used to assume,
- * ui_progress does nothing, ui_stop_requested returns 0 and ui_message and
- * ui_partition_found do nothing (display_message has already logged the text).
+ * ui_progress does nothing, ui_stop_requested returns 0 and ui_message,
+ * ui_partition_found and ui_menu do nothing (display_message has already
+ * logged the text).
  *
  * Needs "types.h" (uint64_t) first, like the other headers.
  */
@@ -57,6 +58,10 @@ struct ui_hooks
      it; the text of the same find goes to message. Valid only during the call. */
   void (*partition_found)(const char *site, const struct param_disk_struct *disk,
       const struct partition_struct *partition);
+  /* The choices a menu offers now, as the letters of its keys ("DOBRL" for a boot
+     sector's Dump, Org. BS, Backup BS, Rebuild BS and List), so a front end can
+     offer the same ones. A command TestDisk is given must still be one of them. */
+  void (*menu)(const char *site, const char *options);
 };
 
 /* Any callback may be NULL. hooks must stay valid until replaced; NULL puts
@@ -69,6 +74,7 @@ int ui_stop_requested(const char *site);
 void ui_message(const char *site, const char *text);
 void ui_partition_found(const char *site, const struct param_disk_struct *disk,
     const struct partition_struct *partition);
+void ui_menu(const char *site, const char *options);
 
 #ifdef __cplusplus
 } /* closing brace for extern "C" */
