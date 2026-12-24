@@ -35,9 +35,10 @@ extern "C" {
  * "dimage.append". Until a front end installs hooks, they behave exactly as
  * the code did before: ui_ask asks through ncurses when TestDisk is built
  * with it and otherwise returns the answer the code used to assume,
- * ui_progress does nothing, ui_stop_requested returns 0 and ui_message,
+ * ui_progress does nothing, ui_stop_requested returns 0, ui_message,
  * ui_partition_found and ui_menu do nothing (display_message has already
- * logged the text).
+ * logged the text), and ui_number asks through ncurses when built with it and
+ * otherwise returns the value it was given.
  *
  * Needs "types.h" (uint64_t) first, like the other headers.
  */
@@ -62,6 +63,12 @@ struct ui_hooks
      sector's Dump, Org. BS, Backup BS, Rebuild BS and List), so a front end can
      offer the same ones. A command TestDisk is given must still be one of them. */
   void (*menu)(const char *site, const char *options);
+  /* A number the ncurses interface asks for, such as Expert mode's cluster size when
+     a boot sector is rebuilt. value is what TestDisk found, or would use; return the
+     number to use. min and max are its limits (equal when it has none): a number
+     outside them is taken as value, as ask_number does. */
+  uint64_t (*number)(const char *site, const char *question, uint64_t value,
+      uint64_t min, uint64_t max);
 };
 
 /* Any callback may be NULL. hooks must stay valid until replaced; NULL puts
@@ -75,6 +82,8 @@ void ui_message(const char *site, const char *text);
 void ui_partition_found(const char *site, const struct param_disk_struct *disk,
     const struct partition_struct *partition);
 void ui_menu(const char *site, const char *options);
+uint64_t ui_number(const char *site, const uint64_t value, const uint64_t min, const uint64_t max,
+    const char *format, ...) __attribute__((format(printf, 5, 6)));
 
 #ifdef __cplusplus
 } /* closing brace for extern "C" */

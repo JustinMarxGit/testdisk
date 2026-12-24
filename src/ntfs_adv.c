@@ -490,10 +490,7 @@ int rebuild_NTFS_BS(disk_t *disk_car, partition_t *partition, const int verbose,
 	    log_info("ntfs_find_mft: mft_lcn             %llu\n", (long long unsigned int)mft_lcn);
 	    log_info("ntfs_find_mft: mftmirr_lcn         %llu\n", (long long unsigned int)mftmirr_lcn);
 	    if(expert==0
-#ifdef HAVE_NCURSES
-		|| ask_confirmation("Use MFT from %llu, confirm ? (Y/N)", (long long unsigned int)mft_lcn)!=0
-#endif
-	      )
+		|| ui_ask("ntfs_adv.use_mft", 0, "Use MFT from %llu, confirm ? (Y/N)", (long long unsigned int)mft_lcn)!=0)
 	      ind_stop=1;
 	  }
 	  else if(tmp==3)
@@ -569,10 +566,7 @@ int rebuild_NTFS_BS(disk_t *disk_car, partition_t *partition, const int verbose,
 	    log_info("ntfs_find_mft: mft_lcn             %llu\n", (long long unsigned int)mft_lcn);
 	    log_info("ntfs_find_mft: mftmirr_lcn         %llu\n", (long long unsigned int)mftmirr_lcn);
 	    if(expert==0
-#ifdef HAVE_NCURSES
-	      || ask_confirmation("Use MFT from %llu, confirm ? (Y/N)", (long long unsigned int)mft_lcn)!=0
-#endif
-	      )
+	      || ui_ask("ntfs_adv.use_mft_search", 0, "Use MFT from %llu, confirm ? (Y/N)", (long long unsigned int)mft_lcn)!=0)
 	      ind_stop=1;
 	  }
 	  else if(tmp==3)
@@ -623,19 +617,25 @@ int rebuild_NTFS_BS(disk_t *disk_car, partition_t *partition, const int verbose,
       }
     }
   }
-#ifdef HAVE_NCURSES
   if(expert>0)
   {
+#ifdef HAVE_NCURSES
     wmove(stdscr, INTER_NTFS_Y, INTER_NTFS_X);
-    sectors_per_cluster=ask_number(sectors_per_cluster,0,512,"Sectors per cluster ");
-    wmove(stdscr, INTER_NTFS_Y, INTER_NTFS_X);
-    mft_lcn=ask_number(mft_lcn,0,0,"MFT LCN ");
-    wmove(stdscr, INTER_NTFS_Y, INTER_NTFS_X);
-    mftmirr_lcn=ask_number(mftmirr_lcn,0,0,"MFTMIRR LCN ");
-    wmove(stdscr, INTER_NTFS_Y, INTER_NTFS_X);
-    mft_record_size=ask_number(mft_record_size,42,4096," mft record size ");
-  }
 #endif
+    sectors_per_cluster=ui_number("ntfs_adv.sectors_per_cluster", sectors_per_cluster,0,512,"Sectors per cluster ");
+#ifdef HAVE_NCURSES
+    wmove(stdscr, INTER_NTFS_Y, INTER_NTFS_X);
+#endif
+    mft_lcn=ui_number("ntfs_adv.mft_lcn", mft_lcn,0,0,"MFT LCN ");
+#ifdef HAVE_NCURSES
+    wmove(stdscr, INTER_NTFS_Y, INTER_NTFS_X);
+#endif
+    mftmirr_lcn=ui_number("ntfs_adv.mftmirr_lcn", mftmirr_lcn,0,0,"MFTMIRR LCN ");
+#ifdef HAVE_NCURSES
+    wmove(stdscr, INTER_NTFS_Y, INTER_NTFS_X);
+#endif
+    mft_record_size=ui_number("ntfs_adv.mft_record_size", mft_record_size,42,4096," mft record size ");
+  }
   /* TODO read_mft_info(partition,sector,*sectors_per_cluster,*mft_lcn,*mftmirr_lcn,*mft_record_size); */
   if(sectors_per_cluster>0 && mft_record_size>=42 && mft_record_size <= sizeof(buffer))
   {

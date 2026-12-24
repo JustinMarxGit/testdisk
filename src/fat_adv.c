@@ -88,10 +88,8 @@ static int calcul_sectors_per_cluster(const upart_type_t upart_type, const unsig
 static int check_FAT_dir_entry(const unsigned char *entry, const unsigned int entry_nr);
 static unsigned long int get_subdirectory(disk_t *disk_car,const uint64_t hd_offset, const unsigned long int i);
 
-#ifdef HAVE_NCURSES
 static int fat32_create_rootdir(disk_t *disk_car,const partition_t *partition, const unsigned int reserved, const unsigned int fat_length, const unsigned int root_cluster, const unsigned int sectors_per_cluster, const int verbose, file_info_t *rootdir_list, const unsigned int fats);
 static upart_type_t select_fat_info(const info_offset_t *info_offset, const unsigned int nbr_offset,unsigned int*reserved, unsigned int*fat_length, const unsigned long int max_sector_offset, unsigned int *fats);
-#endif
 
 /*
  * 0 entry is free
@@ -549,24 +547,21 @@ static unsigned int fat32_find_root_cluster(disk_t *disk_car,const partition_t *
     else
     {
       dir_aff_log(NULL, &rootdir_list);
-#ifdef HAVE_NCURSES
       if(expert>0)
       {
-        if(ask_confirmation("Create a new root cluster with %u first-level directories (Expert only) (Y/N)",dir_nbr)!=0 && ask_confirmation("Write root cluster, confirm ? (Y/N)")!=0)
+        if(ui_ask("fat.new_root_cluster", 0, "Create a new root cluster with %u first-level directories (Expert only) (Y/N)",dir_nbr)!=0 &&
+	    ui_ask("fat.new_root_cluster.write", 0, "Write root cluster, confirm ? (Y/N)")!=0)
         {
           root_cluster=first_free_cluster;
           fat32_create_rootdir(disk_car, partition, reserved, fat_length, root_cluster, sectors_per_cluster, verbose, &rootdir_list, fats);
         }
       }
-#endif
       delete_list_file(&rootdir_list);
     }
     free(buffer);
   }
   return root_cluster;
 }
-
-#ifdef HAVE_NCURSES
 
 static void fat_date_unix2dos(time_t unix_date,unsigned short *mstime, unsigned short *msdate)
 {
@@ -702,7 +697,6 @@ static int fat32_create_rootdir(disk_t *disk_car,const partition_t *partition, c
   free(buffer);
   return 0;
 }
-#endif
 
 static int find_dir_entries(disk_t *disk_car,const partition_t *partition, const unsigned int offset,const int verbose)
 {
@@ -1816,45 +1810,61 @@ static upart_type_t fat_find_info(disk_t *disk_car,unsigned int*reserved, unsign
     }
   }
   if(expert>0)
-  {
-#ifdef HAVE_NCURSES
     return select_fat_info(info_offset,nbr_offset,reserved,fat_length,max_offset/disk_car->sector_size,fats);
-#endif
-  }
   return upart_type;
 }
 
-#ifdef HAVE_NCURSES
 static upart_type_t select_fat_info(const info_offset_t *info_offset, const unsigned int nbr_offset,unsigned int*reserved, unsigned int*fat_length, const unsigned long int max_sector_offset, unsigned int *fats)
 {
   unsigned int i;
   unsigned long int fat2_location=*reserved+*fat_length;
-  const struct MenuItem menuSelectFAT[]=
-  {
-    { 'P', "Previous",""},
-    { 'N', "Next","" },
-    { 'Q', "Proceed","Set FAT table location"},
-    { 0, NULL, NULL }
-  };
+  /* The same list for a front end other than ncurses (fat.locations): a line per
+     place a FAT may start, "FAT sector score", as the screen shows them. */
+  const size_t list_size=(size_t)nbr_offset*40+1;
+  char *list=(char *)MALLOC(list_size);
+  size_t list_len=0;
+  list[0]='\0';
   screen_buffer_reset();
   screen_buffer_add("Potential FAT location\n");
   screen_buffer_add("FAT - sector - score\n");
   for(i=0;i<nbr_offset;i++)
   {
     if(nbr_offset<30 || info_offset[i].nbr>1)
+    {
       screen_buffer_add(" %02u %8lu   %u\n", info_offset[i].fat_type, info_offset[i].offset, info_offset[i].nbr);
+      if(list_len < list_size)
+	list_len+=snprintf(list+list_len, list_size-list_len, " %02u %8lu   %u\n",
+	    info_offset[i].fat_type, info_offset[i].offset, info_offset[i].nbr);
+    }
   }
-  aff_copy(stdscr);
-  wmove(stdscr,4,0);
+#ifdef HAVE_NCURSES
+  {
+    const struct MenuItem menuSelectFAT[]=
+    {
+      { 'P', "Previous",""},
+      { 'N', "Next","" },
+      { 'Q', "Proceed","Set FAT table location"},
+      { 0, NULL, NULL }
+    };
+    aff_copy(stdscr);
+    wmove(stdscr,4,0);
+    screen_buffer_to_log();
+    log_flush();
+    screen_buffer_display(stdscr,"",menuSelectFAT);
+    wmove(stdscr,INTER_FAT_ASK_Y, INTER_FAT_ASK_X);
+  }
+#else
   screen_buffer_to_log();
-  log_flush();
-  screen_buffer_display(stdscr,"",menuSelectFAT);
-  wmove(stdscr,INTER_FAT_ASK_Y, INTER_FAT_ASK_X);
-  *reserved=ask_number(*reserved,0,max_sector_offset,"FAT1 location (Number of reserved sector) ");
+#endif
+  ui_message("fat.locations", list);
+  free(list);
+  *reserved=ui_number("fat.fat1", *reserved,0,max_sector_offset,"FAT1 location (Number of reserved sector) ");
   if(*reserved>0)
   {
+#ifdef HAVE_NCURSES
     wmove(stdscr,INTER_FAT_ASK_Y, INTER_FAT_ASK_X);
-    fat2_location=ask_number(fat2_location,0,max_sector_offset,"FAT2 location ");
+#endif
+    fat2_location=ui_number("fat.fat2", fat2_location,0,max_sector_offset,"FAT2 location ");
     if(fat2_location == *reserved)
     {
       *fats=1;
@@ -1863,8 +1873,10 @@ static upart_type_t select_fat_info(const info_offset_t *info_offset, const unsi
     else if(fat2_location > *reserved)
     {
       *fat_length=fat2_location-*reserved;
+#ifdef HAVE_NCURSES
       wmove(stdscr,INTER_FAT_ASK_Y, INTER_FAT_ASK_X);
-      *fats=ask_number(*fats,1,2,"Number of FATS (Usually 2) ");
+#endif
+      *fats=ui_number("fat.fats", *fats,1,2,"Number of FATS (Usually 2) ");
     }
     else
     {
@@ -1903,7 +1915,6 @@ static upart_type_t select_fat_info(const info_offset_t *info_offset, const unsi
   *fat_length=0;
   return UP_UNK;
 }
-#endif
 
 int rebuild_FAT_BS(disk_t *disk_car, partition_t *partition, const int verbose, const int dump_ind, const unsigned int expert, char**current_cmd)
 {
@@ -2166,8 +2177,8 @@ int rebuild_FAT_BS(disk_t *disk_car, partition_t *partition, const int verbose, 
       {
 #ifdef HAVE_NCURSES
 	wmove(stdscr, INTER_FAT_ASK_Y, INTER_FAT_ASK_X);
-	sectors_per_cluster=ask_number(sectors_per_cluster,0,128,"cluster size ");
 #endif
+	sectors_per_cluster=ui_number("fat.cluster_size", sectors_per_cluster,0,128,"cluster size ");
 	switch(sectors_per_cluster)
 	{
 	  case 1:
@@ -2206,8 +2217,8 @@ int rebuild_FAT_BS(disk_t *disk_car, partition_t *partition, const int verbose, 
 	  wclrtoeol(stdscr);
 	}
         wmove(stdscr, INTER_FAT_ASK_Y, INTER_FAT_ASK_X);
-        root_cluster=ask_number(root_cluster,2,data_size/sectors_per_cluster+1,"root cluster ");
 #endif
+        root_cluster=ui_number("fat.root_cluster", root_cluster,2,data_size/sectors_per_cluster+1,"root cluster ");
         if(verbose>1)
         {
           log_verbose("root_cluster=%lu (new)\n",root_cluster);

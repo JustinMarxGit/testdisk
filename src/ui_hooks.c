@@ -86,3 +86,25 @@ void ui_menu(const char *site, const char *options)
   if(ui_hooks_current!=NULL && ui_hooks_current->menu!=NULL)
     ui_hooks_current->menu(site, options);
 }
+
+uint64_t ui_number(const char *site, const uint64_t value, const uint64_t min, const uint64_t max,
+    const char *format, ...)
+{
+  char question[1024];
+  va_list ap;
+  va_start(ap, format);
+  vsnprintf(question, sizeof(question), format, ap);
+  va_end(ap);
+  if(ui_hooks_current!=NULL && ui_hooks_current->number!=NULL)
+  {
+    const uint64_t answer=ui_hooks_current->number(site, question, value, min, max);
+    if(min==max || (answer>=min && answer<=max))
+      return answer;
+    return value;
+  }
+#ifdef HAVE_NCURSES
+  return ask_number(value, min, max, "%s", question);
+#else
+  return value;
+#endif
+}
