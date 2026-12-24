@@ -293,7 +293,7 @@ int log_redirect_nojson(const unsigned int level, const char *format, ...)
 void dump_log(const void *nom_dump, const unsigned int lng)
 {
 #ifndef DISABLED_FOR_FRAMAC
-  const char *ptr=(const char*)nom_dump;
+  const unsigned char *ptr=(const unsigned char*)nom_dump;
   const unsigned int nbr_line=(lng+0x10-1)/0x10;
   unsigned int i;
   /*@ assert \valid_read(ptr + (0 .. lng-1)); */
@@ -337,7 +337,7 @@ void dump_log(const void *nom_dump, const unsigned int lng)
       const unsigned int o=i*0x10+j;
       if(o<lng)
       {
-        const char car=ptr[o];
+        const unsigned char car=ptr[o];
         if (car<32 || car >= 127)
           log_info(".");
         else
@@ -354,8 +354,8 @@ void dump_log(const void *nom_dump, const unsigned int lng)
 void dump2_log(const void *dump_1, const void *dump_2, const unsigned int lng)
 {
 #ifndef DISABLED_FOR_FRAMAC
-  const char *ptr1=(const char*)dump_1;
-  const char *ptr2=(const char*)dump_2;
+  const unsigned char *ptr1=(const unsigned char*)dump_1;
+  const unsigned char *ptr2=(const unsigned char*)dump_2;
   const unsigned int nbr_line=(lng+0x08-1)/0x08;
   unsigned int i,j;
   /* write dump to log file*/
@@ -395,7 +395,7 @@ void dump2_log(const void *dump_1, const void *dump_2, const unsigned int lng)
       const unsigned int o=i*0x08+j;
       if(o<lng)
       {
-        const char car=ptr1[o];
+        const unsigned char car=ptr1[o];
         if (car<32 || car >= 127)
           log_info(".");
         else
@@ -433,7 +433,7 @@ void dump2_log(const void *dump_1, const void *dump_2, const unsigned int lng)
       const unsigned int o=i*0x08+j;
       if(o<lng)
       {
-        const char car=ptr2[o];
+        const unsigned char car=ptr2[o];
         if (car<32 || car >= 127)
           log_info(".");
         else
