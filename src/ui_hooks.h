@@ -35,11 +35,14 @@ extern "C" {
  * "dimage.append". Until a front end installs hooks, they behave exactly as
  * the code did before: ui_ask asks through ncurses when TestDisk is built
  * with it and otherwise returns the answer the code used to assume,
- * ui_progress does nothing, ui_stop_requested returns 0 and ui_message does
- * nothing (display_message has already logged the text).
+ * ui_progress does nothing, ui_stop_requested returns 0 and ui_message and
+ * ui_partition_found do nothing (display_message has already logged the text).
  *
  * Needs "types.h" (uint64_t) first, like the other headers.
  */
+struct param_disk_struct;
+struct partition_struct;
+
 struct ui_hooks
 {
   /* A yes/no question: return 1 for yes, 0 for no. */
@@ -50,6 +53,10 @@ struct ui_hooks
   int (*stop_requested)(const char *site);
   /* A message the ncurses interface shows in a window. */
   void (*message)(const char *site, const char *text);
+  /* A partition a search has just found (godmode.found), as a front end would list
+     it; the text of the same find goes to message. Valid only during the call. */
+  void (*partition_found)(const char *site, const struct param_disk_struct *disk,
+      const struct partition_struct *partition);
 };
 
 /* Any callback may be NULL. hooks must stay valid until replaced; NULL puts
@@ -60,6 +67,8 @@ int ui_ask(const char *site, const int answer_without_ui, const char *format, ..
 void ui_progress(const char *site, const uint64_t done, const uint64_t total);
 int ui_stop_requested(const char *site);
 void ui_message(const char *site, const char *text);
+void ui_partition_found(const char *site, const struct param_disk_struct *disk,
+    const struct partition_struct *partition);
 
 #ifdef __cplusplus
 } /* closing brace for extern "C" */

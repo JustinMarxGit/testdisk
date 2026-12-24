@@ -73,3 +73,10 @@ void ui_message(const char *site, const char *text)
   if(ui_hooks_current!=NULL && ui_hooks_current->message!=NULL)
     ui_hooks_current->message(site, text);
 }
+
+void ui_partition_found(const char *site, const struct param_disk_struct *disk,
+    const struct partition_struct *partition)
+{
+  if(ui_hooks_current!=NULL && ui_hooks_current->partition_found!=NULL)
+    ui_hooks_current->partition_found(site, disk, partition);
+}
