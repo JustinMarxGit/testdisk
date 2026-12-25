@@ -839,6 +839,16 @@ if test "x$with_ewf" != "xno"; then
   [libewf_handle_t],
   [AC_DEFINE( [HAVE_LIBEWF_HANDLE_T], [1], [Define to 1 if libewf_handle_t is available])],,
   [#include <libewf.h>])
+  dnl Newer libewf (libewf3) has only these, not libewf_handle_read_random/write_random;
+  dnl ewf.c picks its calls by them.
+  AC_CHECK_DECL(
+  [libewf_handle_read_buffer_at_offset],
+  [AC_DEFINE( [HAVE_LIBEWF_HANDLE_READ_BUFFER_AT_OFFSET], [1], [Define to 1 if libewf has libewf_handle_read_buffer_at_offset])],,
+  [#include <libewf.h>])
+  AC_CHECK_DECL(
+  [libewf_handle_write_buffer_at_offset],
+  [AC_DEFINE( [HAVE_LIBEWF_HANDLE_WRITE_BUFFER_AT_OFFSET], [1], [Define to 1 if libewf has libewf_handle_write_buffer_at_offset])],,
+  [#include <libewf.h>])
   ],[
   AC_MSG_WARN(No ewf library detected)
   ],[])
